@@ -48,4 +48,4 @@ A single-page browser app for English–Hebrew vocabulary exam preparation, for 
 - A saved Quizlet page: read it as text only, never open it. The cards are the `TermText` spans inside `SetPageTermsList-term` elements (`lang-en`, then `lang-iw`).
 
 ## Open work
-- The user tests the new answer logic of 2026-12-18 in the browser. It was pushed untested, at the user's request.
+- None.

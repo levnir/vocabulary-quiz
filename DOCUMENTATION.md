@@ -6,6 +6,14 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — Result: browser test and the real test
+
+- Browser test by the user of all of today's changes (commits `9e7b5b6` … `4bd3372`): OK.
+- The child practised with list 05 (apologize – upset) and passed the real test.
+- This closes the open browser checks noted in the entries below.
+
+---
+
 ## 2026-12-18 — Paste blocked in the answer fields
 
 - **Decision:** the answer fields ignore paste (Ctrl+V, the context menu, a long press on
