@@ -6,6 +6,17 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — Paste blocked in the answer fields
+
+- **Decision:** the answer fields ignore paste (Ctrl+V, the context menu, a long press on
+  a tablet: all fire the `paste` event) and drag-and-drop (`drop`).
+- **Reason:** while the answer is revealed, the child could select it with the mouse,
+  copy it and paste it, which skips typing it from memory.
+- Typing, autocorrect and the keyboard's own suggestions are not affected.
+- Check: `node --check` on the inline script: OK. Browser test: by the user.
+
+---
+
 ## 2026-12-18 — "I don't know", and the reveal hides on the first keystroke
 
 - **Observation (user):** when the child does not know a word, he types nonsense three
@@ -27,7 +38,8 @@ change adds a new entry; the old entry gets a short note that points to it.
   - a list of missed words, with "Practise these", on the result screen: not wanted;
   - gradual hints (`t_ c_______`): nonsense still gets the letters.
 - **Open:** the child can select the revealed answer with the mouse, copy it and paste
-  it. Blocking paste in the fields is not decided (see `CLAUDE.md`).
+  it. Blocking paste in the fields is not decided (see `CLAUDE.md`). (Decided: see
+  "Paste blocked" above.)
 - Check: `node --check` on the inline script: OK. Browser test: by the user.
 
 ---

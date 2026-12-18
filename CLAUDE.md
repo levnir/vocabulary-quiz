@@ -39,7 +39,7 @@ A single-page browser app for English–Hebrew vocabulary exam preparation, for 
 ## How the quiz works
 - Each card appears twice, en→he and he→en, at least 5 questions apart.
 - One input field per answer; for he→en irregular verbs, also the past tense.
-- 3 attempts per question. After a miss, the wrong text stays in its field, selected, and red until edited. An empty or unchanged answer costs no attempt. After 3 misses, or the "🤷 I don't know" button (counts the same), the answer is revealed. It shows until the child's first keystroke, and the child must then type it from memory to proceed.
+- 3 attempts per question. After a miss, the wrong text stays in its field, selected, and red until edited. An empty or unchanged answer costs no attempt. After 3 misses, or the "🤷 I don't know" button (counts the same), the answer is revealed. It shows until the child's first keystroke, and the child must then type it from memory to proceed. Paste and drag-and-drop are blocked in the answer fields.
 - Case, extra spaces, bracket hints, Hebrew niqqud and `.,!?'"` are ignored, on both the typed and the stored side. The prompt shows the stored text, niqqud included.
 
 ## Important rules
@@ -49,4 +49,3 @@ A single-page browser app for English–Hebrew vocabulary exam preparation, for 
 
 ## Open work
 - The user tests the new answer logic of 2026-12-18 in the browser. It was pushed untested, at the user's request.
-- **Decide:** block paste in the answer fields? The child can copy the revealed answer with the mouse and paste it, which skips typing it from memory.

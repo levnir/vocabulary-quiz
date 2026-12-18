@@ -930,6 +930,10 @@ function buildInputs(q) {
         inp.classList.remove('inp-wrong', 'inp-correct');
         if (answerVisible) hideAnswer();   // the first keystroke hides the revealed answer
       });
+      // Paste and drag-and-drop are blocked, so a revealed answer cannot be copied in:
+      // it must be typed from memory (decided 2026-12-18).
+      inp.addEventListener('paste', e => e.preventDefault());
+      inp.addEventListener('drop',  e => e.preventDefault());
       wrap.append(label, inp);
       area.appendChild(wrap);
       return inp;
