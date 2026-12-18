@@ -1,0 +1,112 @@
+# DOCUMENTATION
+
+The full record of the project: how it works, each decision with its reason and the
+options set aside, the results of checks, and ideas for later. Newest entry first. A later
+change adds a new entry; the old entry gets a short note that points to it.
+
+---
+
+## 2026-12-18 — Word list 05, new answer rules, folder layout
+
+### Folder layout
+- **Decision:** source material moves out of the root into `word-lists/`. Each list is
+  named `NN-first-last.txt` (`01-be-fall.txt` … `05-apologize-upset.txt`); source
+  documents go to `word-lists/sources/`.
+- **Reason:** the lists would pile up in the root. The name gives the order and the word range.
+- `vocabulary.js` stays in the root: `index.html` loads it by that path
+  (`<script src="vocabulary.js">`), and `how-to-push.txt` names it.
+- Set aside: `word-lists/` with the old names (`vocabulary1.txt` …).
+
+### Sources not in git
+- **Decision:** `word-lists/sources/` is in `.gitignore`. `Irregular Verbs V1, V2.pdf` and
+  `VocabularyExtractPrompt.txt` were taken out of git with `git rm --cached`; they stay on disk.
+- **Reason:** GitHub Pages would publish a saved web page as a live page (with its scripts),
+  and the documents belong to others (school, Quizlet).
+- The old commits still hold the PDF and the prompt. No history rewrite was made (it would
+  need a force push).
+- Cost: other machines and cloud sessions get the word lists, not the sources.
+- Set aside: keep the two tracked files and ignore only new ones.
+
+### Word list 05 (`05-apologize-upset.txt`)
+- Source: a saved Quizlet page, "8th Grade Stream A : Fact or Fiction in History p.42
+  WORKBOOK" (26 cards, "apologize" … "upset").
+- Extraction: Python `html.parser`, page read as text only. Cards are the `TermText` spans
+  inside `SetPageTermsList-term` elements (`lang-en`, then `lang-iw`); this gives each card
+  once, in page order. The Hebrew was copied from the page by script, never retyped.
+- Edits (decisions 3 and 4 below): 9 cards got "to"; "invent" and "make up" merged.
+  Result: 25 cards, 50 questions.
+
+### Principle: only the teacher's list counts
+The quiz tests the teacher's list, not general vocabulary. A correct translation that is
+not in the list is wrong (e.g. "very" for מאוד, where the list says "extremely").
+Formatting does not count: case, extra spaces, `.,!?'"`, bracket hints.
+
+### Decision 1 — several answers in one value (`"מצב, תנאים"`, `"was/were"`)
+- **Decision (A2):** `,` or `/` separates answers. The child must give **all** of them, one
+  input field per answer, in any order. A right field stays green; a wrong one clears.
+- **Reason:** the child must practise every meaning. A field per answer shows how many
+  answers are expected. The verb screen already worked this way.
+- Set aside:
+  - "one answer is enough": the child could always type the easier word;
+  - one field with a separator (A1): the child must remember the separator;
+  - keep one meaning in the data: loses a meaning of the teacher's list;
+  - slash with exact typing (list 02 used it, see below): no sign of how many answers.
+- Older lists follow the rule too: "to be" asks for `was` and `were` in two fields.
+
+### Decision 2 — "(n)" / "(v)" markers
+- **Decision:** text in brackets is a hint shown in the prompt, not part of the answer.
+  Hints are removed before the split on `,` `/`.
+- **Reason:** in en→he the marker tells which meaning to translate (`lie (n)` → שקר, not
+  לשקר); in he→en the Hebrew already says it.
+- Set aside: remove the markers from the data (the en→he prompt becomes ambiguous).
+
+### Decision 3 — two cards with the same Hebrew (`invent`, `make up` → להמציא)
+- **Decision:** merge into one card, `{ en: "to invent, to make up", he: "להמציא" }`.
+- **Reason:** with decision 1, the child must recall both English words; no text outside
+  the teacher's list is needed.
+- Set aside: a Hebrew hint per card (text not in the list); accept either word (the child
+  could always type the same one).
+
+### Decision 4 — verbs with "to"
+- **Decision:** every verb is stored with "to" in front, and the child must type it.
+  `"apologize"` alone is wrong.
+- **Reason:** the user's rule: a verb must be preceded by "to". The earlier lists did the same.
+- Set aside: an optional "to"; the teacher's text unchanged.
+
+### Bugs fixed in `index.html`
+1. A Hebrew answer with a comma could never be correct, and the quiz got stuck: after the
+   reveal the same check failed again, and "Next" appears only after a correct answer. The
+   typed answer went through `normalize()` (comma removed), the stored `q.he` only through
+   `trim()`.
+2. Several `past` forms (`"learnt, learned"`) accepted only both forms together.
+3. Hebrew answers with `"` or `'` never matched (same cause as 1).
+4. An empty answer cost a heart. Now it shows "Fill in all the fields"; Enter in an empty
+   field moves to the next empty field.
+5. The two directions of a card could come back to back, so the second showed the answer.
+   Expected adjacent pairs with 25 cards: 25 × 49/1225 = 1 per quiz (calculation, not a
+   measurement). Now random orders are tried until each pair is at least 5 apart
+   (`MIN_PAIR_DISTANCE`); about 2% of random orders meet this for 25 cards (Poisson
+   estimate), and 2000 tries are made (`SHUFFLE_TRIES`), else the best order found is used.
+6. The README listed a virtual Hebrew keyboard; only its CSS existed. Claim and CSS removed.
+7. `TOTAL_Q = 20` and the start text "Question 1 of 20" were unused. Removed.
+8. The reveal message went through `innerHTML`. Now it is built from text nodes.
+9. Found while reading the code for this change: Enter on the result screen ran
+   `nextQuestion()` again, which replayed the result sounds and confetti. Now Enter is
+   ignored there.
+10. Found the same way: a second Enter within the 700 ms that a wrong answer stays on show
+    checked the same answer again and cost a second heart. Now checks wait for the clear.
+
+### History found in git (for reference)
+- 2026-03-07: "to be" and "to become" both had להיות; "to become" became להפוך להיות
+  (commit `1d0059b`).
+- 2026-04-14: list 02 was pushed with `"לעוף, לטוס"` and `"לגדול, לצמוח"` (commit
+  `cec3d6d`) and changed to slashes the same day (commit `af2227a`), probably because of
+  bug 1. `word-lists/02-feed-let.txt` keeps the commas; with the new rules both forms work.
+
+### Checks
+- `node --check` on `vocabulary.js` and on the inline script of `index.html`: OK.
+- Functional test in the browser: by the user (open).
+
+### Ideas for later
+- Keep the Quizlet extractor as a project tool (e.g. `tools/extract-quizlet.py`), built to
+  the CLI rules (help, exit codes, progress). The session's version was a scratch script.

@@ -7,10 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&family=Boogaloo&display=swap" rel="stylesheet">
 <style>
 /* ================================================================
-   VOCABULARY LIST — Edit the VOCABULARY array in the <script> below!
-
-   Regular word:  { en: "hello",   he: "שלום" }
-   Verb:          { en: "to run",  past: "ran",  he: "לרוץ" }
+   The word list is in vocabulary.js, not here. Its format: see CLAUDE.md.
    ================================================================ */
 
 :root {
@@ -487,78 +484,17 @@ input[type="text"].inp-wrong {
   25% {background:rgba(255,255,200,0.65)}
   100%{background:rgba(255,255,255,0)}
 }
-
-/* ===== VIRTUAL HEBREW KEYBOARD ===== */
-#heb-keyboard {
-  position: relative; z-index: 2;
-  width: 100%; max-width: 600px;
-  background: white;
-  border-radius: 20px;
-  padding: 16px 14px 14px;
-  margin-top: 14px;
-  box-shadow: 0 6px 0 rgba(0,0,0,0.07), 0 12px 40px rgba(0,0,0,0.1);
-  border: 3px solid rgba(0,0,0,0.05);
-  display: none;
-  animation: fadeUp 0.35s cubic-bezier(0.34,1.56,0.64,1);
-}
-
-#heb-keyboard .kb-label {
-  text-align: center;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-
-.kb-row {
-  display: flex;
-  justify-content: center;
-  gap: 5px;
-  margin-bottom: 5px;
-  direction: rtl;
-}
-
-.kb-key {
-  min-width: 44px;
-  height: 44px;
-  background: #f5f7ff;
-  border: 2px solid #e0e5ff;
-  border-radius: 10px;
-  font-family: 'Nunito', sans-serif;
-  font-size: 18px;
-  font-weight: 800;
-  color: #2c3e80;
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 3px 0 #c5ceff;
-  transition: transform 0.08s, box-shadow 0.08s, background 0.08s;
-  user-select: none;
-  padding: 0 6px;
-}
-.kb-key:hover  { background: #e8ecff; border-color: #b0baff; }
-.kb-key:active { transform: translateY(3px); box-shadow: 0 0 0 #c5ceff; background: #dde3ff; }
-
-.kb-key.kb-backspace {
-  min-width: 58px;
-  font-size: 16px;
-  background: #fff0f0;
-  border-color: #ffcdd2;
-  box-shadow: 0 3px 0 #ffb3b3;
-  color: #c62828;
-}
 </style>
 </head>
 <body>
 
 <!-- ================================================================
-     ✏️  VOCABULARY — EDIT HERE to update words before each exam!
+     ✏️  VOCABULARY: the word list is in vocabulary.js. Edit it before each exam.
 
      Regular word:  { en: "hello",    he: "שלום" }
      Verb:          { en: "to run",   past: "ran",   he: "לרוץ" }
-
-     Just edit the list below, save, and re-upload to GitHub!
+     Several answers, ALL required, any order:  "מצב, תנאים"  or  "was/were"
+     Hint in brackets, not part of the answer:  "lie (n)"
      ================================================================ -->
 <script src="vocabulary.js"></script>
 
@@ -588,7 +524,7 @@ input[type="text"].inp-wrong {
 <div class="progress-wrap">
   <div class="progress-fill" id="progress-fill" style="width:0%"></div>
 </div>
-<div class="question-counter" id="q-counter">Question 1 of 20</div>
+<div class="question-counter" id="q-counter"></div>
 
 <div class="attempts-row" id="attempts-row">❤️ ❤️ ❤️</div>
 
@@ -708,7 +644,20 @@ function playGameOver() {
 // GAME STATE
 // ================================================================
 const MAX_ATTEMPTS = 3;
-const TOTAL_Q = 20;
+// The two directions of one card must be at least this many questions apart, so that
+// the second one never shows the answer to the first (decided 2026-12-18).
+const MIN_PAIR_DISTANCE = 5;
+// Random orders to try before the best one found is used: a short list may have no
+// order that meets MIN_PAIR_DISTANCE. For 25 cards about 2% of random orders meet it.
+const SHUFFLE_TRIES = 2000;
+// How long (ms) a wrong answer stays on show before its field is cleared for a retry.
+const CLEAR_DELAY_MS = 700;
+// Stored-answer syntax (see CLAUDE.md):
+//   "מצב, תנאים" or "was/were" -> several answers; the child must give ALL of them,
+//                                 one per field, in any order;
+//   "lie (n)"                  -> text in brackets is a hint, not part of the answer.
+const ANSWER_SEPARATORS = /[,\/]/;
+const HINT_IN_BRACKETS  = /\([^)]*\)/g;
 
 let questions=[], currentIdx=0;
 let correct=0, wrong=0, streak=0, bestStreak=0;
@@ -716,6 +665,12 @@ let attemptsLeft=MAX_ATTEMPTS;
 let direction='en-to-he';
 let questionDone=false;
 let answerRevealed=false;
+// The answer fields of the current question: one group per thing to give (the
+// translation, or the infinitive and the past tense), one input per answer in it.
+let fieldGroups=[];          // [{ answers: [normalized...], inputs: [HTMLInputElement...] }]
+// Set while a wrong answer is on show (CLEAR_DELAY_MS). Checks are ignored meanwhile,
+// so a double Enter or a fast second click cannot cost a second heart for one answer.
+let clearTimer=null;
 
 // ================================================================
 // HELPERS
@@ -726,8 +681,26 @@ function shuffle(arr) {
   return a;
 }
 
+// Make a typed or a stored answer comparable: hints in brackets, case, punctuation and
+// extra spaces do not count. Both sides always go through this one function, so a
+// mark such as the " in a Hebrew abbreviation is removed from both or from neither.
 function normalize(s) {
-  return s.trim().toLowerCase().replace(/[.,!?'"]/g,'').replace(/\s+/g,' ');
+  return s.replace(HINT_IN_BRACKETS, ' ')
+          .toLowerCase()
+          .replace(/[.,!?'"]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+}
+
+// The answers that a stored value asks for, normalized. Hints are removed before the
+// split, so a comma inside a hint such as "(sb, sth)" never makes an extra field.
+function answerParts(stored) {
+  const parts = stored.replace(HINT_IN_BRACKETS, ' ')
+                      .split(ANSWER_SEPARATORS)
+                      .map(normalize)
+                      .filter(p => p !== '');
+  // A value made only of a hint would give no field at all: then the hint text is the answer.
+  return parts.length ? parts : [normalize(stored.replace(/[()]/g, ' '))];
 }
 
 function heartHTML(n) {
@@ -750,21 +723,60 @@ function updateHearts() {
   }
 }
 
+function allInputs() {
+  return fieldGroups.flatMap(g => g.inputs);
+}
+
+function isEmpty(inp) {
+  return normalize(inp.value) === '';
+}
+
+// Text nodes and elements only: list data is never parsed as HTML, so a "<" or "&"
+// in a word shows as typed.
+function showFeedback(kind, ...parts) {
+  const fb = document.getElementById('feedback-box');
+  fb.className = 'feedback-box ' + kind;
+  fb.textContent = '';                 // not replaceChildren(): that needs Safari 14+
+  fb.append(...parts);
+  fb.style.display = 'block';
+}
+
 // ================================================================
 // START QUIZ
 // ================================================================
 function startQuiz() {
   correct=0; wrong=0; streak=0; bestStreak=0; currentIdx=0;
-  // Each word appears twice: once en->he, once he->en, in random order
-const pairs = VOCABULARY.flatMap(w => [
-  {...w, _dir: 'en-to-he'},
-  {...w, _dir: 'he-to-en'}
-]);
-questions = shuffle(pairs);
+  // Each card appears twice: once en->he, once he->en. _card ties the two together.
+  const pairs = VOCABULARY.flatMap((w, card) => [
+    {...w, _dir: 'en-to-he', _card: card},
+    {...w, _dir: 'he-to-en', _card: card}
+  ]);
+  questions = spacedShuffle(pairs);
   updateStats();
   document.getElementById('quiz-card').style.display     = 'block';
   document.getElementById('result-screen').style.display = 'none';
   loadQuestion();
+}
+
+// A random order in which the two directions of each card are at least
+// MIN_PAIR_DISTANCE questions apart. Random orders are tried, and the first that meets
+// the rule wins; if none does, the order with the fewest close pairs is used.
+function spacedShuffle(pairs) {
+  // With n cards, the order "every card once, then every card again" keeps each pair
+  // n apart, so a distance of at most n can always be met.
+  const need = Math.min(MIN_PAIR_DISTANCE, VOCABULARY.length);
+  let best = pairs, bestClose = Infinity;
+  for (let t = 0; t < SHUFFLE_TRIES && bestClose > 0; t++) {
+    const order = shuffle(pairs);
+    const firstPos = new Map();
+    let close = 0;
+    order.forEach((q, i) => {
+      if (!firstPos.has(q._card)) firstPos.set(q._card, i);
+      else if (i - firstPos.get(q._card) < need) close++;
+    });
+    if (close < bestClose) { best = order; bestClose = close; }
+  }
+  return best;
 }
 
 // ================================================================
@@ -774,6 +786,7 @@ function loadQuestion() {
   questionDone = false;
   answerRevealed = false;
   attemptsLeft = MAX_ATTEMPTS;
+  clearTimeout(clearTimer); clearTimer = null;
   const q = questions[currentIdx];
   direction = q._dir;
 
@@ -795,21 +808,18 @@ function loadQuestion() {
     badge.className   = 'dir-badge he';
   }
 
-  // word + hint
+  // word
   const wordEl  = document.getElementById('word-shown');
-  const hintEl  = document.getElementById('verb-hint');
   const labelEl = document.getElementById('prompt-label');
 
   if (direction === 'en-to-he') {
     wordEl.textContent  = q.en;
     wordEl.className    = 'word-shown en-word';
     labelEl.textContent = 'What is this in Hebrew?';
-    hintEl.style.display = 'none';
   } else {
     wordEl.textContent  = q.he;
     wordEl.className    = 'word-shown he-word';
     labelEl.textContent = 'What is this in English?';
-    hintEl.style.display = q.past ? 'inline-block' : 'none';
   }
 
   // bounce
@@ -817,8 +827,12 @@ function loadQuestion() {
   void wordEl.offsetWidth;
   wordEl.classList.add('bounce');
 
-  // inputs
+  // inputs, then the hint, which depends on the number of fields
   buildInputs(q);
+  const hint   = hintText(q);
+  const hintEl = document.getElementById('verb-hint');
+  hintEl.textContent   = hint;
+  hintEl.style.display = hint ? 'inline-block' : 'none';
 
   // reset feedback & buttons
   const fb = document.getElementById('feedback-box');
@@ -832,40 +846,68 @@ function loadQuestion() {
   ci.style.animation = 'cardPop 0.5s cubic-bezier(0.34,1.56,0.64,1)';
 
   // focus
-  setTimeout(() => { const i=document.getElementById('inp-main'); if(i) i.focus(); }, 60);
-
-  // keyboard
-  document.onkeydown = e => {
-    if (e.key === 'Enter') { (questionDone && !answerRevealed) ? nextQuestion() : checkAnswer(); }
-  };
+  setTimeout(() => { const first = allInputs()[0]; if (first) first.focus(); }, 60);
 }
 
+// What the child must give for this question, as groups of answers.
+//   one:  the field label when the group has one answer;
+//   many: the label stem when it has several ("Meaning 1", "Meaning 2", ...).
+function groupsFor(q) {
+  if (direction === 'en-to-he') {
+    return [{ answers: answerParts(q.he), dir: 'rtl', placeholder: 'כתוב כאן...',
+              one: 'Hebrew translation', many: 'Meaning' }];
+  }
+  if (!q.past) {
+    return [{ answers: answerParts(q.en), dir: 'ltr', placeholder: 'type here...',
+              one: 'English translation', many: 'Meaning' }];
+  }
+  return [
+    { answers: answerParts(q.en),   dir: 'ltr', placeholder: 'to ...',
+      one: 'Infinitive (e.g. "to run")', many: 'Infinitive' },
+    { answers: answerParts(q.past), dir: 'ltr', placeholder: 'past form...',
+      one: 'Past tense (e.g. "ran")',    many: 'Past tense' },
+  ];
+}
+
+// One input per answer. Built from DOM nodes, so list data never goes through innerHTML.
 function buildInputs(q) {
   const area = document.getElementById('inputs-area');
   area.innerHTML = '';
-  if (direction === 'en-to-he') {
-    area.innerHTML = `
-      <div class="input-wrap">
-        <div class="input-label">Hebrew translation</div>
-        <input type="text" id="inp-main" placeholder="כתוב כאן..." dir="rtl" autocomplete="off"/>
-      </div>`;
-  } else if (q.past) {
-    area.innerHTML = `
-      <div class="input-wrap">
-        <div class="input-label">Infinitive (e.g. "to run")</div>
-        <input type="text" id="inp-main" placeholder="to ..." autocomplete="off"/>
-      </div>
-      <div class="input-wrap">
-        <div class="input-label">Past tense (e.g. "ran")</div>
-        <input type="text" id="inp-past" placeholder="past form..." autocomplete="off"/>
-      </div>`;
-  } else {
-    area.innerHTML = `
-      <div class="input-wrap">
-        <div class="input-label">English translation</div>
-        <input type="text" id="inp-main" placeholder="type here..." autocomplete="off"/>
-      </div>`;
+  fieldGroups = groupsFor(q).map(g => {
+    const inputs = g.answers.map((_, i) => {
+      const wrap  = document.createElement('div');
+      wrap.className = 'input-wrap';
+      const label = document.createElement('div');
+      label.className   = 'input-label';
+      label.textContent = g.answers.length > 1 ? `${g.many} ${i+1}` : g.one;
+      const inp = document.createElement('input');
+      inp.type         = 'text';
+      inp.dir          = g.dir;
+      inp.placeholder  = g.placeholder;
+      inp.setAttribute('autocomplete', 'off');
+      wrap.append(label, inp);
+      area.appendChild(wrap);
+      return inp;
+    });
+    return { answers: g.answers, inputs };
+  });
+}
+
+// The purple hint under the word: it tells the child how many answers to give.
+function hintText(q) {
+  const several = fieldGroups.some(g => g.answers.length > 1);
+  if (direction === 'he-to-en' && q.past) {
+    return several ? '📝 Give the infinitive AND all the past forms (any order)!'
+                   : '📝 Give BOTH the infinitive AND the past tense!';
   }
+  const total = allInputs().length;
+  return total > 1 ? `📝 ${total} answers, any order` : '';
+}
+
+// The answer as the list stores it, for the reveal message.
+function revealText(q) {
+  if (direction === 'en-to-he') return q.he;
+  return q.past ? `${q.en}  →  ${q.past}` : q.en;
 }
 
 // ================================================================
@@ -873,39 +915,39 @@ function buildInputs(q) {
 // ================================================================
 function checkAnswer() {
   if (questionDone && !answerRevealed) return;
+  if (clearTimer) return;              // the last wrong answer is still on show
 
-  const q       = questions[currentIdx];
-  const mainInp = document.getElementById('inp-main');
-  const pastInp = document.getElementById('inp-past');
-  const mainVal = normalize(mainInp ? mainInp.value : '');
-  const pastVal = pastInp ? normalize(pastInp.value) : null;
+  const q      = questions[currentIdx];
+  const inputs = allInputs();
 
-  let isCorrect=false, mainOk=false, pastOk=false;
-  let correctAnswer='';
-
-  if (direction === 'en-to-he') {
-    isCorrect = mainVal === q.he.trim();
-    mainOk    = isCorrect;
-    correctAnswer = q.he;
-  } else if (q.past) {
-    mainOk    = mainVal === normalize(q.en);
-    pastOk    = pastVal  === normalize(q.past);
-    isCorrect = mainOk && pastOk;
-    correctAnswer = `${q.en}  /  ${q.past}`;
-  } else {
-    mainOk    = mainVal === normalize(q.en);
-    isCorrect = mainOk;
-    correctAnswer = q.en;
+  // An empty field is not an attempt: no heart is lost (decided 2026-12-18). After a
+  // reveal, the reveal message stays, so the child can still read the answer.
+  const empty = inputs.find(isEmpty);
+  if (empty) {
+    if (!answerRevealed) showFeedback('warning', '✏️ Fill in all the fields');
+    empty.focus();
+    return;
   }
 
-  const fb = document.getElementById('feedback-box');
+  // Mark each field. A field is right if its answer is one of its group's answers that
+  // no earlier field has used: any order is fine, but every answer must be given, and
+  // only the list's own answers count. With equality matching, greedy is exact.
+  const results = [];
+  fieldGroups.forEach(g => {
+    const left = [...g.answers];
+    g.inputs.forEach(inp => {
+      const i  = left.indexOf(normalize(inp.value));
+      const ok = i !== -1;
+      if (ok) left.splice(i, 1);
+      results.push({ inp, ok });
+    });
+  });
+  const isCorrect = results.every(r => r.ok);
 
   if (isCorrect) {
     // ✅ CORRECT!
     questionDone = true;
-
-    if (mainInp) { mainInp.classList.remove('inp-wrong'); mainInp.classList.add('inp-correct'); }
-    if (pastInp) { pastInp.classList.remove('inp-wrong'); pastInp.classList.add('inp-correct'); }
+    results.forEach(({inp}) => { inp.classList.remove('inp-wrong'); inp.classList.add('inp-correct'); });
 
     playCorrect();
     flashScreen();
@@ -921,9 +963,7 @@ function checkAnswer() {
         '🌟 Fantastic!','😎 Too easy!','🏆 Perfect!','✅ Correct!',
         '🚀 Crushing it!','💪 That\'s it!'
       ];
-      fb.className    = 'feedback-box correct';
-      fb.textContent  = msgs[Math.floor(Math.random()*msgs.length)];
-      fb.style.display = 'block';
+      showFeedback('correct', msgs[Math.floor(Math.random()*msgs.length)]);
       if (streak >= 3 && streak % 3 === 0) {
         showToast(`🔥 ${streak} in a row! INSANE!`);
         playStreak();
@@ -931,85 +971,56 @@ function checkAnswer() {
     } else {
       // Typed correctly after reveal — celebrate but no score change
       answerRevealed = false;
-      fb.className    = 'feedback-box correct';
-      fb.textContent  = '✅ Good job — you got it! Moving on...';
-      fb.style.display = 'block';
+      showFeedback('correct', '✅ Good job — you got it! Moving on...');
     }
 
     updateStats();
     document.getElementById('btn-check').style.display = 'none';
     document.getElementById('btn-next').style.display  = 'block';
-
-  } else {
-    // ❌ WRONG attempt
-    if (!answerRevealed) { attemptsLeft--; }
-    updateHearts();
-
-    // shake wrong inputs, green correct ones (for verbs)
-    if (direction === 'en-to-he' || !q.past) {
-      if (mainInp) { mainInp.classList.remove('inp-wrong'); void mainInp.offsetWidth; mainInp.classList.add('inp-wrong'); }
-    } else {
-      if (mainInp) {
-        mainInp.classList.remove('inp-wrong','inp-correct');
-        void mainInp.offsetWidth;
-        mainInp.classList.add(mainOk ? 'inp-correct' : 'inp-wrong');
-      }
-      if (pastInp) {
-        pastInp.classList.remove('inp-wrong','inp-correct');
-        void pastInp.offsetWidth;
-        pastInp.classList.add(pastOk ? 'inp-correct' : 'inp-wrong');
-      }
-    }
-
-    if (attemptsLeft > 0) {
-      // Still more attempts
-      playWarning();
-      fb.className = 'feedback-box warning';
-      if (attemptsLeft === 2) {
-        fb.textContent = '😬 Not quite! You have 2 more tries...';
-      } else {
-        fb.textContent = '😰 Still not right! Last chance — you\'ve got this!';
-      }
-      fb.style.display = 'block';
-
-      // Clear wrong inputs after a moment so they can retype
-      setTimeout(() => {
-        if (direction === 'en-to-he' || !q.past) {
-          if (mainInp) { mainInp.classList.remove('inp-wrong'); mainInp.value = ''; mainInp.focus(); }
-        } else {
-          if (mainInp && !mainOk) { mainInp.classList.remove('inp-wrong'); mainInp.value = ''; }
-          if (pastInp && !pastOk) { pastInp.classList.remove('inp-wrong'); pastInp.value = ''; }
-          const toFocus = (mainInp && !mainOk) ? mainInp : pastInp;
-          if (toFocus) toFocus.focus();
-        }
-      }, 700);
-
-    } else {
-      // Out of attempts — reveal answer, keep asking until correct
-      if (!answerRevealed) {
-        answerRevealed = true;
-        wrong++;
-        streak = 0;
-        updateStats();
-      }
-      playWrong();
-      fb.className = 'feedback-box wrong';
-      fb.innerHTML = `😅 The answer is: <strong>${correctAnswer}</strong> — now type it in correctly to move on!`;
-      fb.style.display = 'block';
-
-      // Clear wrong inputs so they can type the correct answer
-      setTimeout(() => {
-        if (direction === 'en-to-he' || !q.past) {
-          if (mainInp) { mainInp.classList.remove('inp-wrong'); mainInp.value = ''; mainInp.focus(); }
-        } else {
-          if (mainInp && !mainOk) { mainInp.classList.remove('inp-wrong'); mainInp.value = ''; }
-          if (pastInp && !pastOk) { pastInp.classList.remove('inp-wrong'); pastInp.value = ''; }
-          const toFocus = (mainInp && !mainOk) ? mainInp : pastInp;
-          if (toFocus) toFocus.focus();
-        }
-      }, 700);
-    }
+    return;
   }
+
+  // ❌ WRONG attempt
+  if (!answerRevealed) { attemptsLeft--; }
+  updateHearts();
+
+  // Right fields turn green and keep their text; wrong ones shake red.
+  results.forEach(({inp, ok}) => {
+    inp.classList.remove('inp-wrong', 'inp-correct');
+    void inp.offsetWidth;              // restart the CSS animation
+    inp.classList.add(ok ? 'inp-correct' : 'inp-wrong');
+  });
+
+  if (attemptsLeft > 0) {
+    // Still more attempts
+    playWarning();
+    showFeedback('warning', attemptsLeft > 1
+      ? `😬 Not quite! You have ${attemptsLeft} more tries...`
+      : '😰 Still not right! Last chance — you\'ve got this!');
+  } else {
+    // Out of attempts — reveal answer, keep asking until correct
+    if (!answerRevealed) {
+      answerRevealed = true;
+      wrong++;
+      streak = 0;
+      updateStats();
+    }
+    playWrong();
+    const strong = document.createElement('strong');
+    strong.textContent = revealText(q);
+    showFeedback('wrong', '😅 The answer is: ', strong, ' — now type it in correctly to move on!');
+  }
+
+  // After a moment, clear the wrong fields so the child can type again.
+  clearTimer = setTimeout(() => {
+    clearTimer = null;
+    results.forEach(({inp, ok}) => {
+      inp.classList.remove('inp-wrong');
+      if (!ok) inp.value = '';
+    });
+    const firstWrong = results.find(r => !r.ok);
+    if (firstWrong) firstWrong.inp.focus();
+  }, CLEAR_DELAY_MS);
 }
 
 // ================================================================
@@ -1115,6 +1126,24 @@ function showToast(msg) {
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'), 2800);
 }
+
+// ================================================================
+// ENTER KEY
+// ================================================================
+// Enter checks the answer, or goes on to the next word. If a field is empty, Enter
+// moves to the next empty field instead, so a half-filled answer never costs a heart.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target instanceof HTMLButtonElement) return;   // a focused button handles Enter itself
+  if (document.getElementById('quiz-card').style.display === 'none') return;   // result screen
+  if (questionDone && !answerRevealed) { nextQuestion(); return; }
+  const inputs  = allInputs();
+  const empties = inputs.filter(isEmpty);
+  const here    = inputs.indexOf(document.activeElement);
+  const next    = empties.find(inp => inputs.indexOf(inp) > here) || empties[0];
+  if (next && next !== document.activeElement) next.focus();
+  else checkAnswer();   // all filled: check; only this field empty: "Fill in all the fields"
+});
 
 // ================================================================
 // GO!

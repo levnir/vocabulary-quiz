@@ -1,25 +1,31 @@
 # English–Hebrew Vocabulary Quiz
 
-A fun, browser-based quiz app for practising English–Hebrew vocabulary, with a focus on irregular verbs.
+A fun, browser-based quiz app for practising English–Hebrew vocabulary from a teacher's word list.
 
 ## Features
 
-- Bidirectional translation: English → Hebrew and Hebrew → English
+- Bidirectional translation: English → Hebrew and Hebrew → English; the two directions of a word come at least 5 questions apart
 - Irregular verb support: asks for both the infinitive and the past tense
-- 3 attempts per question (with hearts); the correct answer is revealed after 3 wrong attempts
+- Words with several meanings: one field per meaning, all required, in any order
+- Only the teacher's translations count as correct
+- 3 attempts per question (with hearts); an empty field costs no attempt; the correct answer is revealed after 3 wrong attempts
 - Score tracking: correct/wrong counters, current streak, and best streak
 - Letter grade at the end (A+ through F)
-- Sound effects, confetti animations, and a virtual Hebrew keyboard
+- Sound effects and confetti animations
 - No installation required — just open `index.html` in any browser
 
 ## How to update the word list
 
-Edit `vocabulary.js` before each exam. Each entry follows one of these formats:
+Edit `vocabulary.js` before each exam, and keep a copy of the list in `word-lists/`. Each entry follows one of these formats:
 
 ```js
-{ en: "hello", he: "שלום" }                          // regular word
-{ en: "to run", past: "ran", he: "לרוץ" }            // irregular verb
+{ en: "hello", he: "שלום" }                    // regular word
+{ en: "to run", past: "ran", he: "לרוץ" }      // irregular verb
+{ en: "condition", he: "מצב, תנאים" }          // several answers ("," or "/"): all required
+{ en: "lie (n)", he: "שקר" }                    // text in brackets is a hint, not part of the answer
 ```
+
+Verbs are written with "to" (`"to apologize"`).
 
 ## Live demo
 
@@ -30,7 +36,7 @@ Edit `vocabulary.js` before each exam. Each entry follows one of these formats:
 | File | Description |
 |------|-------------|
 | `index.html` | The quiz app |
-| `vocabulary.js` | The word list — edit this before each exam |
-| `vocabulary1.txt` / `vocabulary2.txt` | Source vocabulary in the same format, for reference |
-| `VocabularyExtractPrompt.txt` | Prompt used to extract vocabulary from the PDF |
-| `Irregular Verbs V1, V2.pdf` | Original source document for the irregular verbs list |
+| `vocabulary.js` | The active word list — edit this before each exam |
+| `word-lists/` | All word lists, one file per quiz, in the same format (`01-be-fall.txt`, …, `05-apologize-upset.txt`) |
+| `DOCUMENTATION.md` | Record of design decisions and checks |
+| `how-to-push.txt` | How to push an update to GitHub |
