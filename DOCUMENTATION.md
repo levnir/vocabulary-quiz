@@ -6,6 +6,17 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — Git email line removed from CLAUDE.md
+
+- **Change:** the line "Git user: `levnir` / <email>" was removed from `CLAUDE.md`.
+- **Reason:** git reads name and email from `.git/config` of this repo, so the line had no
+  function, and a copy can go stale. `CLAUDE.md` became public with commit `9e7b5b6`.
+- The privacy gain is small: every commit carries the author email. Real privacy for later
+  commits would need GitHub's "Keep my email addresses private" and its `noreply` address
+  in `.git/config` (not done).
+
+---
+
 ## 2026-12-18 — Niqqud: shown, not typed
 
 - **Change:** card "hunger" in list 05 now stores רעב with niqqud (U+05E8 U+05B8 U+05E2

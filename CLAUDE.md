@@ -20,7 +20,6 @@ A single-page browser app for English–Hebrew vocabulary exam preparation, for 
 - Repository: `https://github.com/levnir/vocabulary-quiz`
 - Live URL: `https://levnir.github.io/vocabulary-quiz/`
 - Branch: `main`
-- Git user: `levnir` / `levnir@gmail.com`
 - Git is initialized in this folder — push directly from here
 
 ## Word list format (`vocabulary.js` and `word-lists/*.txt`)
