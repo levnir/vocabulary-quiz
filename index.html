@@ -650,8 +650,6 @@ const MIN_PAIR_DISTANCE = 5;
 // Random orders to try before the best one found is used: a short list may have no
 // order that meets MIN_PAIR_DISTANCE. For 25 cards about 2% of random orders meet it.
 const SHUFFLE_TRIES = 2000;
-// How long (ms) a wrong answer stays on show before its field is cleared for a retry.
-const CLEAR_DELAY_MS = 700;
 // Stored-answer syntax (see CLAUDE.md):
 //   "מצב, תנאים" or "was/were" -> several answers; the child must give ALL of them,
 //                                 one per field, in any order;
@@ -661,7 +659,7 @@ const ANSWER_SEPARATORS = /[,\/]/;
 const HINT_IN_BRACKETS  = /\([^)]*\)/g;
 // Hebrew niqqud and cantillation marks (decided 2026-12-18). Kept on purpose, as they
 // are punctuation, not marks: U+05BE maqaf, U+05C0 paseq, U+05C3 sof pasuq, U+05C6.
-const HEBREW_NIQQUD     = /[֑-ׇֽֿׁׂׅׄ]/g;
+const HEBREW_NIQQUD     = /[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/g;
 
 let questions=[], currentIdx=0;
 let correct=0, wrong=0, streak=0, bestStreak=0;
@@ -672,9 +670,9 @@ let answerRevealed=false;
 // The answer fields of the current question: one group per thing to give (the
 // translation, or the infinitive and the past tense), one input per answer in it.
 let fieldGroups=[];          // [{ answers: [normalized...], inputs: [HTMLInputElement...] }]
-// Set while a wrong answer is on show (CLEAR_DELAY_MS). Checks are ignored meanwhile,
-// so a double Enter or a fast second click cannot cost a second heart for one answer.
-let clearTimer=null;
+// The normalized answer of the last wrong check. The same answer again is not a new
+// attempt, so a double Enter or a second click cannot cost a second heart for it.
+let lastChecked=null;
 
 // ================================================================
 // HELPERS
@@ -737,6 +735,18 @@ function isEmpty(inp) {
   return normalize(inp.value) === '';
 }
 
+// A field the child still has to fill in or fix: empty, or red and not edited since.
+function needsWork(inp) {
+  return isEmpty(inp) || inp.classList.contains('inp-wrong');
+}
+
+// Put the cursor in a field with its text selected: typing replaces the text, and an
+// arrow key, Home or a click lets the child fix it instead (decided 2026-12-18).
+function focusField(inp) {
+  inp.focus();
+  inp.select();
+}
+
 // Text nodes and elements only: list data is never parsed as HTML, so a "<" or "&"
 // in a word shows as typed.
 function showFeedback(kind, ...parts) {
@@ -792,7 +802,7 @@ function loadQuestion() {
   questionDone = false;
   answerRevealed = false;
   attemptsLeft = MAX_ATTEMPTS;
-  clearTimeout(clearTimer); clearTimer = null;
+  lastChecked = null;
   const q = questions[currentIdx];
   direction = q._dir;
 
@@ -891,6 +901,9 @@ function buildInputs(q) {
       inp.dir          = g.dir;
       inp.placeholder  = g.placeholder;
       inp.setAttribute('autocomplete', 'off');
+      // A field stays red (or green) until the child edits it; then its old mark no
+      // longer says anything about its text.
+      inp.addEventListener('input', () => inp.classList.remove('inp-wrong', 'inp-correct'));
       wrap.append(label, inp);
       area.appendChild(wrap);
       return inp;
@@ -921,7 +934,6 @@ function revealText(q) {
 // ================================================================
 function checkAnswer() {
   if (questionDone && !answerRevealed) return;
-  if (clearTimer) return;              // the last wrong answer is still on show
 
   const q      = questions[currentIdx];
   const inputs = allInputs();
@@ -932,6 +944,15 @@ function checkAnswer() {
   if (empty) {
     if (!answerRevealed) showFeedback('warning', '✏️ Fill in all the fields');
     empty.focus();
+    return;
+  }
+
+  // The same answer as the last wrong check is not a new attempt either. Normalized
+  // values never contain "\n", so it separates the fields safely.
+  const snapshot = inputs.map(inp => normalize(inp.value)).join('\n');
+  if (snapshot === lastChecked) {
+    if (!answerRevealed) showFeedback('warning', '✏️ Change your answer first');
+    focusField(inputs.find(inp => inp.classList.contains('inp-wrong')) || inputs[0]);
     return;
   }
 
@@ -987,6 +1008,7 @@ function checkAnswer() {
   }
 
   // ❌ WRONG attempt
+  lastChecked = snapshot;
   if (!answerRevealed) { attemptsLeft--; }
   updateHearts();
 
@@ -1017,16 +1039,10 @@ function checkAnswer() {
     showFeedback('wrong', '😅 The answer is: ', strong, ' — now type it in correctly to move on!');
   }
 
-  // After a moment, clear the wrong fields so the child can type again.
-  clearTimer = setTimeout(() => {
-    clearTimer = null;
-    results.forEach(({inp, ok}) => {
-      inp.classList.remove('inp-wrong');
-      if (!ok) inp.value = '';
-    });
-    const firstWrong = results.find(r => !r.ok);
-    if (firstWrong) firstWrong.inp.focus();
-  }, CLEAR_DELAY_MS);
+  // The wrong text stays, red until edited, and the first wrong field gets the cursor
+  // with its text selected (decided 2026-12-18; before, wrong fields were cleared).
+  const firstWrong = results.find(r => !r.ok);
+  if (firstWrong) focusField(firstWrong.inp);
 }
 
 // ================================================================
@@ -1136,19 +1152,20 @@ function showToast(msg) {
 // ================================================================
 // ENTER KEY
 // ================================================================
-// Enter checks the answer, or goes on to the next word. If a field is empty, Enter
-// moves to the next empty field instead, so a half-filled answer never costs a heart.
+// Enter checks the answer, or goes on to the next word. While another field still
+// needs work (empty, or red and not edited), Enter moves there instead, with its text
+// selected, so a half-done answer never costs a heart.
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return;
+  if (e.key !== 'Enter' || e.repeat) return;           // a held-down Enter counts once
   if (e.target instanceof HTMLButtonElement) return;   // a focused button handles Enter itself
   if (document.getElementById('quiz-card').style.display === 'none') return;   // result screen
   if (questionDone && !answerRevealed) { nextQuestion(); return; }
   const inputs  = allInputs();
-  const empties = inputs.filter(isEmpty);
+  const pending = inputs.filter(needsWork);
   const here    = inputs.indexOf(document.activeElement);
-  const next    = empties.find(inp => inputs.indexOf(inp) > here) || empties[0];
-  if (next && next !== document.activeElement) next.focus();
-  else checkAnswer();   // all filled: check; only this field empty: "Fill in all the fields"
+  const next    = pending.find(inp => inputs.indexOf(inp) > here) || pending[0];
+  if (next && next !== document.activeElement) focusField(next);
+  else checkAnswer();   // nothing else pending: check (empty or unchanged costs no heart)
 });
 
 // ================================================================

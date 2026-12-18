@@ -6,6 +6,30 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — A wrong answer stays for correction
+
+- **Change:** after a miss, a wrong field keeps its text, selected, and stays red until
+  the child edits it. Before, every version since 2026-03-07 cleared a wrong field after
+  700 ms, so a small fix (`convince` → `to convince`, a typo) meant retyping everything.
+- **Why selected, not the cursor at the end:** with selection, typing replaces the word,
+  so the worst case equals the old behaviour (retype); Home, an arrow key or a click
+  fixes it instead. With the cursor at the end, a wrong word must first be deleted.
+  Only an append fix (`encourag` → `encourage`) costs one more key (End).
+- **An unchanged answer is not an attempt:** "Change your answer first", no heart lost
+  (`lastChecked` holds the normalized answer of the last wrong check). This replaces the
+  700 ms lock of the entry below (bug 10). A held-down Enter counts once (`e.repeat`).
+- **Enter**, added while coding, to keep the old flow with two wrong fields: Enter moves
+  to the next field that still needs work (empty, or red and not edited), with its text
+  selected; when no other field needs work, Enter checks. Without this, Enter after
+  fixing field 1 would check at once, with field 2 still wrong, and cost a heart.
+- **Source fix:** the niqqud regex had been written into `index.html` as raw combining
+  marks (the editing tool turned `\u` escapes into characters). The code points were
+  right (checked), but the line now uses ASCII `\u` escapes, so it is readable and safe
+  from editors that normalize Unicode.
+- Check: `node --check` on the inline script: OK. Browser test: by the user.
+
+---
+
 ## 2026-12-18 — Git email line removed from CLAUDE.md
 
 - **Change:** the line "Git user: `levnir` / <email>" was removed from `CLAUDE.md`.
@@ -111,7 +135,8 @@ see the niqqud entry above).
 2. Several `past` forms (`"learnt, learned"`) accepted only both forms together.
 3. Hebrew answers with `"` or `'` never matched (same cause as 1).
 4. An empty answer cost a heart. Now it shows "Fill in all the fields"; Enter in an empty
-   field moves to the next empty field.
+   field moves to the next empty field. (Extended: see "A wrong answer stays for
+   correction" above.)
 5. The two directions of a card could come back to back, so the second showed the answer.
    Expected adjacent pairs with 25 cards: 25 × 49/1225 = 1 per quiz (calculation, not a
    measurement). Now random orders are tried until each pair is at least 5 apart
@@ -125,6 +150,7 @@ see the niqqud entry above).
    ignored there.
 10. Found the same way: a second Enter within the 700 ms that a wrong answer stays on show
     checked the same answer again and cost a second heart. Now checks wait for the clear.
+    (Replaced: see "A wrong answer stays for correction" above.)
 
 ### History found in git (for reference)
 - 2026-03-07: "to be" and "to become" both had להיות; "to become" became להפוך להיות

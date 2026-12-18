@@ -8,7 +8,7 @@ A fun, browser-based quiz app for practising English–Hebrew vocabulary from a 
 - Irregular verb support: asks for both the infinitive and the past tense
 - Words with several meanings: one field per meaning, all required, in any order
 - Only the teacher's translations count as correct
-- 3 attempts per question (with hearts); an empty field costs no attempt; the correct answer is revealed after 3 wrong attempts
+- 3 attempts per question (with hearts); a wrong answer stays in its field, selected, so the child can fix it or retype it; an empty or unchanged answer costs no attempt; the correct answer is revealed after 3 wrong attempts
 - Score tracking: correct/wrong counters, current streak, and best streak
 - Letter grade at the end (A+ through F)
 - Sound effects and confetti animations
