@@ -25,7 +25,7 @@ Edit `vocabulary.js` before each exam, and keep a copy of the list in `word-list
 { en: "lie (n)", he: "שקר" }                    // text in brackets is a hint, not part of the answer
 ```
 
-Verbs are written with "to" (`"to apologize"`).
+Verbs are written with "to" (`"to apologize"`). Hebrew may carry niqqud: the quiz shows it, but it need not be typed.
 
 ## Live demo
 

@@ -655,9 +655,13 @@ const CLEAR_DELAY_MS = 700;
 // Stored-answer syntax (see CLAUDE.md):
 //   "מצב, תנאים" or "was/were" -> several answers; the child must give ALL of them,
 //                                 one per field, in any order;
-//   "lie (n)"                  -> text in brackets is a hint, not part of the answer.
+//   "lie (n)"                  -> text in brackets is a hint, not part of the answer;
+//   Hebrew with niqqud         -> shown with niqqud, but the child need not type it.
 const ANSWER_SEPARATORS = /[,\/]/;
 const HINT_IN_BRACKETS  = /\([^)]*\)/g;
+// Hebrew niqqud and cantillation marks (decided 2026-12-18). Kept on purpose, as they
+// are punctuation, not marks: U+05BE maqaf, U+05C0 paseq, U+05C3 sof pasuq, U+05C6.
+const HEBREW_NIQQUD     = /[֑-ׇֽֿׁׂׅׄ]/g;
 
 let questions=[], currentIdx=0;
 let correct=0, wrong=0, streak=0, bestStreak=0;
@@ -681,11 +685,13 @@ function shuffle(arr) {
   return a;
 }
 
-// Make a typed or a stored answer comparable: hints in brackets, case, punctuation and
-// extra spaces do not count. Both sides always go through this one function, so a
-// mark such as the " in a Hebrew abbreviation is removed from both or from neither.
+// Make a typed or a stored answer comparable: hints in brackets, niqqud, case,
+// punctuation and extra spaces do not count. Both sides always go through this one
+// function, so a mark such as the " in a Hebrew abbreviation is removed from both or
+// from neither. The prompt and the reveal show the stored text unchanged.
 function normalize(s) {
   return s.replace(HINT_IN_BRACKETS, ' ')
+          .replace(HEBREW_NIQQUD, '')
           .toLowerCase()
           .replace(/[.,!?'"]/g, '')
           .replace(/\s+/g, ' ')

@@ -6,6 +6,24 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — Niqqud: shown, not typed
+
+- **Change:** card "hunger" in list 05 now stores רעב with niqqud (U+05E8 U+05B8 U+05E2
+  U+05B8 U+05D1), at the user's request.
+- **Reason:** without niqqud, the he→en prompt reads as "hungry" (ra'ev) as easily as
+  "hunger" (ra'av).
+- **Rule:** the prompt and the reveal show the niqqud; `normalize()` removes it from both
+  sides (`HEBREW_NIQQUD`: U+0591–U+05C7 without maqaf U+05BE, paseq U+05C0, sof pasuq
+  U+05C3, U+05C6). The child need not type niqqud, and an answer with niqqud is right too.
+- **Why the code change was needed:** with the data change alone, the en→he question could
+  never be answered (a normal keyboard types no niqqud), and the quiz would get stuck, as
+  with bug 1 of the entry below.
+- This keeps the "only the teacher's list counts" principle: niqqud is pronunciation, not
+  another word.
+- Check: `node --check` on the inline script and on `vocabulary.js`: OK. Browser test: by the user.
+
+---
+
 ## 2026-12-18 — Word list 05, new answer rules, folder layout
 
 ### Folder layout
@@ -39,7 +57,8 @@ change adds a new entry; the old entry gets a short note that points to it.
 ### Principle: only the teacher's list counts
 The quiz tests the teacher's list, not general vocabulary. A correct translation that is
 not in the list is wrong (e.g. "very" for מאוד, where the list says "extremely").
-Formatting does not count: case, extra spaces, `.,!?'"`, bracket hints.
+Formatting does not count: case, extra spaces, `.,!?'"`, bracket hints (and niqqud:
+see the niqqud entry above).
 
 ### Decision 1 — several answers in one value (`"מצב, תנאים"`, `"was/were"`)
 - **Decision (A2):** `,` or `/` separates answers. The child must give **all** of them, one

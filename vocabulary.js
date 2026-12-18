@@ -22,7 +22,7 @@ const VOCABULARY = [
 { en: "to blame (v)", he: "להאשים" },
 { en: "enemy", he: "אויב" },
 { en: "extremely", he: "מאוד" },
-{ en: "hunger", he: "רעב" },
+{ en: "hunger", he: "רָעָב" },
 { en: "lie (n)", he: "שקר" },
 { en: "upset", he: "כועס, נסער" },
 

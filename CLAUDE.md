@@ -41,7 +41,7 @@ A single-page browser app for English–Hebrew vocabulary exam preparation, for 
 - Each card appears twice, en→he and he→en, at least 5 questions apart.
 - One input field per answer; for he→en irregular verbs, also the past tense.
 - 3 attempts per question. An empty field costs no attempt. After 3 misses the answer is revealed, and the child must type it in to proceed.
-- Case, extra spaces, bracket hints and `.,!?'"` are ignored, on both the typed and the stored side.
+- Case, extra spaces, bracket hints, Hebrew niqqud and `.,!?'"` are ignored, on both the typed and the stored side. The prompt shows the stored text, niqqud included.
 
 ## Important rules
 - **Stay within this folder.** Do not create, modify, or delete files outside `C:\Users\USER\Documents\apps\english-vocabulary-quiz` without asking first.
