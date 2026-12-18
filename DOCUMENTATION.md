@@ -6,6 +6,19 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — how-to-push.txt restored, with an optional step
+
+- **Change:** `how-to-push.txt` is back to its original text (push `vocabulary.js` only),
+  plus an optional note at the end: `git add word-lists` uploads the archive copy too.
+- **Reason (user):** the file's goal is to upload new vocabulary to the online app, and
+  the app reads only `vocabulary.js`. The earlier edit (commit `9e7b5b6`) had made
+  `git add vocabulary.js word-lists` the main step and mixed in the archive. That edit
+  was not in the plan shown to the user.
+- The archive copy in `word-lists/` is written by Claude when a list is prepared
+  together (rule in `CLAUDE.md`).
+
+---
+
 ## 2026-12-18 — Result: browser test and the real test
 
 - Browser test by the user of all of today's changes (commits `9e7b5b6` … `4bd3372`): OK.

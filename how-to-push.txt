@@ -1,15 +1,13 @@
-How to push a new word list to GitHub from the terminal
-=======================================================
+How to push vocabulary.js to GitHub from the terminal
+======================================================
 
 1. Open a terminal and go to the project folder:
 
    cd "C:\Users\USER\Documents\apps\english-vocabulary-quiz"
 
-2. Stage the files (tell git you want to include them):
+2. Stage the file (tell git you want to include it):
 
-   git add vocabulary.js word-lists
-
-   (The folder word-lists\sources is never uploaded: git ignores it.)
+   git add vocabulary.js
 
 3. Commit (save a snapshot with a message):
 
@@ -20,3 +18,10 @@ How to push a new word list to GitHub from the terminal
    git push
 
 That's it! The live quiz at https://levnir.github.io/vocabulary-quiz/ will update within a minute or two.
+
+Optional: to also upload the copy of the list in the word-lists folder,
+run this in step 2 as well:
+
+   git add word-lists
+
+(The folder word-lists\sources is never uploaded: git ignores it.)
