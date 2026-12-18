@@ -6,6 +6,32 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-18 — "I don't know", and the reveal hides on the first keystroke
+
+- **Observation (user):** when the child does not know a word, he types nonsense three
+  times to get the answer. Nonsense had no cost: the reveal ended the question, and the
+  answer could be copied letter by letter.
+- **Decision 1:** a "🤷 I don't know" button, under "Check!", quieter in style. It shows
+  until the reveal or a correct answer, also after 1 or 2 misses. It counts the same as 3
+  misses: all hearts black, a miss, the streak reset. No keyboard shortcut.
+- **Decision 2:** the revealed answer stays visible with no time limit, until the
+  child's first keystroke in a field (the `input` event, so a programmatic focus does not
+  count; that key is typed as usual). The message then becomes "✏️ Now type it from
+  memory". A wrong or unchanged try after the reveal shows the answer again, free.
+  Wrong text stays selected, so the first keystroke replaces it.
+- Set aside:
+  - a missed word comes back later in the round: the user found it frustrating, and it
+    makes the round long;
+  - the answer hides after 3 seconds: the child would race the clock;
+  - a "Hide and type" button: one more step on every reveal;
+  - a list of missed words, with "Practise these", on the result screen: not wanted;
+  - gradual hints (`t_ c_______`): nonsense still gets the letters.
+- **Open:** the child can select the revealed answer with the mouse, copy it and paste
+  it. Blocking paste in the fields is not decided (see `CLAUDE.md`).
+- Check: `node --check` on the inline script: OK. Browser test: by the user.
+
+---
+
 ## 2026-12-18 — A wrong answer stays for correction
 
 - **Change:** after a miss, a wrong field keeps its text, selected, and stays red until

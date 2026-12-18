@@ -348,6 +348,23 @@ input[type="text"].inp-wrong {
 }
 .btn-next:hover { border-color: var(--blue); color: var(--blue); background: #f0f6ff; transform: translateY(-2px); box-shadow: 0 5px 0 rgba(41,121,255,0.15); }
 
+/* "I don't know": quieter than "Check!", so checking stays the main action */
+.btn-idk {
+  width: 100%;
+  padding: 5px;
+  border: 2px solid #e0e0e0;
+  border-radius: 12px;
+  background: white;
+  color: var(--muted);
+  font-family: 'Nunito', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: all 0.15s;
+}
+.btn-idk:hover { border-color: var(--coral); color: var(--coral); background: #fff5f5; }
+
 @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
 
 /* ===== FEEDBACK ===== */
@@ -539,6 +556,7 @@ input[type="text"].inp-wrong {
     </div>
     <div class="inputs-area" id="inputs-area"></div>
     <button class="btn-check" id="btn-check" onclick="checkAnswer()">Check! ✓</button>
+    <button class="btn-idk"   id="btn-idk"   onclick="giveUp()">🤷 I don't know</button>
     <button class="btn-next"  id="btn-next"  onclick="nextQuestion()">Next Word →</button>
     <div class="feedback-box" id="feedback-box"></div>
   </div>
@@ -667,6 +685,9 @@ let attemptsLeft=MAX_ATTEMPTS;
 let direction='en-to-he';
 let questionDone=false;
 let answerRevealed=false;
+// True while the revealed answer is on show. The child's first keystroke hides it, so
+// the answer is typed from memory, not copied; there is no timer to race (2026-12-18).
+let answerVisible=false;
 // The answer fields of the current question: one group per thing to give (the
 // translation, or the infinitive and the past tense), one input per answer in it.
 let fieldGroups=[];          // [{ answers: [normalized...], inputs: [HTMLInputElement...] }]
@@ -853,8 +874,10 @@ function loadQuestion() {
   // reset feedback & buttons
   const fb = document.getElementById('feedback-box');
   fb.style.display = 'none'; fb.textContent = '';
+  answerVisible = false;
   document.getElementById('btn-next').style.display  = 'none';
   document.getElementById('btn-check').style.display = 'block';
+  document.getElementById('btn-idk').style.display   = 'block';
 
   // animate card
   const ci = document.getElementById('card-inner');
@@ -903,7 +926,10 @@ function buildInputs(q) {
       inp.setAttribute('autocomplete', 'off');
       // A field stays red (or green) until the child edits it; then its old mark no
       // longer says anything about its text.
-      inp.addEventListener('input', () => inp.classList.remove('inp-wrong', 'inp-correct'));
+      inp.addEventListener('input', () => {
+        inp.classList.remove('inp-wrong', 'inp-correct');
+        if (answerVisible) hideAnswer();   // the first keystroke hides the revealed answer
+      });
       wrap.append(label, inp);
       area.appendChild(wrap);
       return inp;
@@ -951,7 +977,9 @@ function checkAnswer() {
   // values never contain "\n", so it separates the fields safely.
   const snapshot = inputs.map(inp => normalize(inp.value)).join('\n');
   if (snapshot === lastChecked) {
-    if (!answerRevealed) showFeedback('warning', '✏️ Change your answer first');
+    // After the reveal, any wrong try shows the answer again (it costs nothing then).
+    if (answerRevealed) revealAnswer(q);
+    else showFeedback('warning', '✏️ Change your answer first');
     focusField(inputs.find(inp => inp.classList.contains('inp-wrong')) || inputs[0]);
     return;
   }
@@ -1002,7 +1030,9 @@ function checkAnswer() {
     }
 
     updateStats();
+    answerVisible = false;
     document.getElementById('btn-check').style.display = 'none';
+    document.getElementById('btn-idk').style.display   = 'none';
     document.getElementById('btn-next').style.display  = 'block';
     return;
   }
@@ -1026,23 +1056,53 @@ function checkAnswer() {
       ? `😬 Not quite! You have ${attemptsLeft} more tries...`
       : '😰 Still not right! Last chance — you\'ve got this!');
   } else {
-    // Out of attempts — reveal answer, keep asking until correct
-    if (!answerRevealed) {
-      answerRevealed = true;
-      wrong++;
-      streak = 0;
-      updateStats();
-    }
-    playWrong();
-    const strong = document.createElement('strong');
-    strong.textContent = revealText(q);
-    showFeedback('wrong', '😅 The answer is: ', strong, ' — now type it in correctly to move on!');
+    // Out of attempts (or a wrong try after the reveal): show the answer again
+    revealAnswer(q);
   }
 
   // The wrong text stays, red until edited, and the first wrong field gets the cursor
   // with its text selected (decided 2026-12-18; before, wrong fields were cleared).
   const firstWrong = results.find(r => !r.ok);
   if (firstWrong) focusField(firstWrong.inp);
+}
+
+// ================================================================
+// REVEAL — after 3 misses, or "I don't know"
+// ================================================================
+// The first reveal counts as one miss: all hearts black, streak reset. Every reveal
+// shows the answer until the child's first keystroke in a field (see answerVisible);
+// then the child must type it from memory to move on. Later wrong tries cost nothing.
+function revealAnswer(q) {
+  if (!answerRevealed) {
+    answerRevealed = true;
+    attemptsLeft = 0;
+    wrong++;
+    streak = 0;
+    updateStats();
+    updateHearts();
+    document.getElementById('btn-idk').style.display = 'none';
+  }
+  playWrong();
+  const strong = document.createElement('strong');
+  strong.textContent = revealText(q);
+  showFeedback('wrong', '😅 The answer is: ', strong, ' — it hides when you start typing.');
+  answerVisible = true;
+}
+
+function hideAnswer() {
+  answerVisible = false;
+  showFeedback('warning', '✏️ Now type it from memory');
+}
+
+// "I don't know": the honest way to the answer, instead of three nonsense tries.
+// It counts the same as 3 misses (decided 2026-12-18).
+function giveUp() {
+  if (questionDone || answerRevealed) return;
+  revealAnswer(questions[currentIdx]);
+  // Fields keep their text, selected, so the first keystroke replaces it. A field
+  // already marked right keeps its text and is skipped.
+  const inputs = allInputs();
+  focusField(inputs.find(inp => !inp.classList.contains('inp-correct')) || inputs[0]);
 }
 
 // ================================================================
