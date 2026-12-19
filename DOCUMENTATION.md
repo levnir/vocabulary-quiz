@@ -45,7 +45,7 @@ change adds a new entry; the old entry gets a short note that points to it.
   e^−4.1 ≈ 1.6% of random orders meet the rule. All 2000 tries fail with odds ≈ e^−33.
 - **Limit:** in a list of n < 5 cards the distance is n. That distance can always be met
   while no card has more than 2 English answers; else the best order found is used.
-- Check: `node --check` on the inline script: OK. Browser test: by the user.
+- Check: `node --check` on the inline script: OK. Browser test by the user: OK (2026-12-19).
 
 ---
 
