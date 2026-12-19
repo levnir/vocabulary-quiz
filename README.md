@@ -4,7 +4,7 @@ A fun, browser-based quiz app for practising English–Hebrew vocabulary from a 
 
 ## Features
 
-- Bidirectional translation: English → Hebrew and Hebrew → English; the two directions of a word come at least 5 questions apart
+- Bidirectional translation: English → Hebrew and Hebrew → English; a word with several English answers gets an English → Hebrew question for each of them; the questions of a word come at least 5 questions apart
 - Irregular verb support: asks for both the infinitive and the past tense
 - Words with several meanings: one field per meaning, all required, in any order
 - Only the teacher's translations count as correct

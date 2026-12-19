@@ -662,11 +662,12 @@ function playGameOver() {
 // GAME STATE
 // ================================================================
 const MAX_ATTEMPTS = 3;
-// The two directions of one card must be at least this many questions apart, so that
-// the second one never shows the answer to the first (decided 2026-12-18).
+// Any two questions of one card must be at least this many questions apart, so that
+// a later one never shows the answer to an earlier one (decided 2026-12-18).
 const MIN_PAIR_DISTANCE = 5;
 // Random orders to try before the best one found is used: a short list may have no
-// order that meets MIN_PAIR_DISTANCE. For 25 cards about 2% of random orders meet it.
+// order that meets MIN_PAIR_DISTANCE. For list 05 (51 questions) about 1.6% of random
+// orders meet it (a Poisson estimate), so 2000 tries all fail with odds near e^-33.
 const SHUFFLE_TRIES = 2000;
 // Stored-answer syntax (see CLAUDE.md):
 //   "מצב, תנאים" or "was/were" -> several answers; the child must give ALL of them,
@@ -728,6 +729,27 @@ function answerParts(stored) {
   return parts.length ? parts : [normalize(stored.replace(/[()]/g, ' '))];
 }
 
+// The answers of a stored value as the prompt shows them: not normalized, hints kept.
+// It splits only at a separator outside a hint, and it finds the hints with the same
+// regex as answerParts(), so both functions give the same number of parts.
+function promptParts(stored) {
+  const inHint = new Array(stored.length).fill(false);
+  for (const m of stored.matchAll(HINT_IN_BRACKETS)) {
+    for (let k = m.index; k < m.index + m[0].length; k++) inHint[k] = true;
+  }
+  const parts = [];
+  let start = 0;
+  for (let k = 0; k <= stored.length; k++) {
+    if (k === stored.length || (!inHint[k] && ANSWER_SEPARATORS.test(stored[k]))) {
+      parts.push(stored.slice(start, k).trim());
+      start = k + 1;
+    }
+  }
+  // A part that is empty, or only a hint, is no answer: answerParts() drops it too.
+  const real = parts.filter(p => normalize(p) !== '');
+  return real.length ? real : [stored];
+}
+
 function heartHTML(n) {
   const safe = Math.max(0, n);
   return '❤️ '.repeat(safe) + '🖤 '.repeat(Math.max(0, MAX_ATTEMPTS - safe));
@@ -783,33 +805,43 @@ function showFeedback(kind, ...parts) {
 // ================================================================
 function startQuiz() {
   correct=0; wrong=0; streak=0; bestStreak=0; currentIdx=0;
-  // Each card appears twice: once en->he, once he->en. _card ties the two together.
-  const pairs = VOCABULARY.flatMap((w, card) => [
-    {...w, _dir: 'en-to-he', _card: card},
+  // Each card gives one en->he question for each of its English answers, and one
+  // he->en question that asks for all of them (decided 2026-12-19). So the merged card
+  // "to invent, to make up" asks "to invent" and "to make up" alone: the real test can
+  // ask either one alone. The he->en side is not split: its prompt is the same Hebrew
+  // for each English answer, so two he->en questions would be one question twice. A card
+  // with several Hebrew answers keeps one he->en question with all of them in the
+  // prompt: the quiz practises the English words. _card ties the questions of a card.
+  const all = VOCABULARY.flatMap((w, card) => [
+    ...promptParts(w.en).map(p => ({...w, _dir: 'en-to-he', _card: card, _prompt: p})),
     {...w, _dir: 'he-to-en', _card: card}
   ]);
-  questions = spacedShuffle(pairs);
+  questions = spacedShuffle(all);
   updateStats();
   document.getElementById('quiz-card').style.display     = 'block';
   document.getElementById('result-screen').style.display = 'none';
   loadQuestion();
 }
 
-// A random order in which the two directions of each card are at least
-// MIN_PAIR_DISTANCE questions apart. Random orders are tried, and the first that meets
-// the rule wins; if none does, the order with the fewest close pairs is used.
-function spacedShuffle(pairs) {
-  // With n cards, the order "every card once, then every card again" keeps each pair
-  // n apart, so a distance of at most n can always be met.
+// A random order in which any two questions of a card are at least MIN_PAIR_DISTANCE
+// questions apart. Random orders are tried, and the first that meets the rule wins; if
+// none does, the order with the fewest close neighbours is used.
+function spacedShuffle(items) {
+  // With n cards, this order keeps a card's questions n apart: every card once, then
+  // every card again, then each card with a third question; in each round the same
+  // order, with the cards that have a third question first. So a distance of at most n
+  // can always be met while no card has more than 3 questions (2 English answers).
   const need = Math.min(MIN_PAIR_DISTANCE, VOCABULARY.length);
-  let best = pairs, bestClose = Infinity;
+  let best = items, bestClose = Infinity;
   for (let t = 0; t < SHUFFLE_TRIES && bestClose > 0; t++) {
-    const order = shuffle(pairs);
-    const firstPos = new Map();
+    const order = shuffle(items);
+    // Each question is checked against the previous question of its card only: if every
+    // gap between neighbours of a card is at least `need`, every pair of them is too.
+    const lastPos = new Map();
     let close = 0;
     order.forEach((q, i) => {
-      if (!firstPos.has(q._card)) firstPos.set(q._card, i);
-      else if (i - firstPos.get(q._card) < need) close++;
+      if (lastPos.has(q._card) && i - lastPos.get(q._card) < need) close++;
+      lastPos.set(q._card, i);
     });
     if (close < bestClose) { best = order; bestClose = close; }
   }
@@ -850,7 +882,7 @@ function loadQuestion() {
   const labelEl = document.getElementById('prompt-label');
 
   if (direction === 'en-to-he') {
-    wordEl.textContent  = q.en;
+    wordEl.textContent  = q._prompt;   // one English answer of the card (see startQuiz)
     wordEl.className    = 'word-shown en-word';
     labelEl.textContent = 'What is this in Hebrew?';
   } else {

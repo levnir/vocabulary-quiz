@@ -6,6 +6,49 @@ change adds a new entry; the old entry gets a short note that points to it.
 
 ---
 
+## 2026-12-19 — One en→he question for each English answer
+
+- **Change:** a card with several English answers gives one en→he question for each of
+  them, with that answer alone as the prompt. The he→en question does not change: it
+  asks for all English answers, one field each. In list 05 the merged card
+  `to invent, to make up` now gives 3 questions:
+
+  | Direction | Prompt | Fields |
+  |---|---|---|
+  | en→he | `to invent` | one: להמציא |
+  | en→he | `to make up` | one: להמציא |
+  | he→en | להמציא | two: `to invent`, `to make up`, any order |
+
+  List 05 has 51 questions (26 en→he + 25 he→en); before, 50.
+- **Reason (user):** the child saw "to make up" only next to "to invent", so one known
+  word gave away the other. The real test can ask either word alone.
+- **he→en is not split:** its prompt is the same Hebrew for each English answer, so two
+  he→en questions would be one question twice.
+- Set aside:
+  - one he→en question for each Hebrew meaning (e.g. מצב alone and תנאים alone for
+    `condition`). Reason (user): the quiz practises the English words;
+  - option B: keep two cards in the data, and merge the he→en question in the code. The
+    data would match the teacher's list exactly, but the code and the format rule change more.
+- **Defaults (confirmed by the user):**
+  1. The prompt shows the answer as stored, with its bracket hint (`promptParts()`). It
+     splits only outside hints, with the same regex as `answerParts()`, so both give the
+     same number of parts.
+  2. Any two questions of a card are at least 5 apart. `spacedShuffle()` now checks each
+     question against the previous question of its card; before, only against the first.
+  3. The counter and the score count each question ("Question N of 51").
+  4. No change to `vocabulary.js` or the word lists.
+- **Scope:** in lists 01–05, only this card has `,` or `/` in `en` (grep), so lists 01–04
+  do not change.
+- **Shuffle estimate** (calculation, not a measurement): 51 questions; 27 pairs must be at
+  least 5 apart (24 cards × 1 pair, 1 card × 3 pairs). One pair is closer than 5 with
+  p = 2·(50+49+48+47)/(51·50) = 388/2550 ≈ 0.152, so λ ≈ 27 × 0.152 ≈ 4.1, and
+  e^−4.1 ≈ 1.6% of random orders meet the rule. All 2000 tries fail with odds ≈ e^−33.
+- **Limit:** in a list of n < 5 cards the distance is n. That distance can always be met
+  while no card has more than 2 English answers; else the best order found is used.
+- Check: `node --check` on the inline script: OK. Browser test: by the user.
+
+---
+
 ## 2026-12-18 — how-to-push.txt restored, with an optional step
 
 - **Change:** `how-to-push.txt` is back to its original text (push `vocabulary.js` only),
@@ -146,7 +189,8 @@ change adds a new entry; the old entry gets a short note that points to it.
   inside `SetPageTermsList-term` elements (`lang-en`, then `lang-iw`); this gives each card
   once, in page order. The Hebrew was copied from the page by script, never retyped.
 - Edits (decisions 3 and 4 below): 9 cards got "to"; "invent" and "make up" merged.
-  Result: 25 cards, 50 questions.
+  Result: 25 cards, 50 questions. (Now 51: see "One en→he question for each English
+  answer", 2026-12-19.)
 
 ### Principle: only the teacher's list counts
 The quiz tests the teacher's list, not general vocabulary. A correct translation that is
@@ -179,6 +223,8 @@ see the niqqud entry above).
   the teacher's list is needed.
 - Set aside: a Hebrew hint per card (text not in the list); accept either word (the child
   could always type the same one).
+- (Extended: the en→he side now asks each English word alone. See "One en→he question
+  for each English answer", 2026-12-19.)
 
 ### Decision 4 — verbs with "to"
 - **Decision:** every verb is stored with "to" in front, and the child must type it.
@@ -201,6 +247,7 @@ see the niqqud entry above).
    measurement). Now random orders are tried until each pair is at least 5 apart
    (`MIN_PAIR_DISTANCE`); about 2% of random orders meet this for 25 cards (Poisson
    estimate), and 2000 tries are made (`SHUFFLE_TRIES`), else the best order found is used.
+   (Extended to 3 questions of a card: see the 2026-12-19 entry.)
 6. The README listed a virtual Hebrew keyboard; only its CSS existed. Claim and CSS removed.
 7. `TOTAL_Q = 20` and the start text "Question 1 of 20" were unused. Removed.
 8. The reveal message went through `innerHTML`. Now it is built from text nodes.

@@ -37,7 +37,7 @@ A single-page browser app for English–Hebrew vocabulary exam preparation, for 
 - `past` is only for irregular verbs.
 
 ## How the quiz works
-- Each card appears twice, en→he and he→en, at least 5 questions apart.
+- Each card gives one en→he question for each English answer, with that answer alone as the prompt, and one he→en question that asks for all English answers. Several Hebrew answers do not split the he→en question. All questions of a card are at least 5 questions apart. List 05: 51 questions.
 - One input field per answer; for he→en irregular verbs, also the past tense.
 - 3 attempts per question. After a miss, the wrong text stays in its field, selected, and red until edited. An empty or unchanged answer costs no attempt. After 3 misses, or the "🤷 I don't know" button (counts the same), the answer is revealed. It shows until the child's first keystroke, and the child must then type it from memory to proceed. Paste and drag-and-drop are blocked in the answer fields.
 - Case, extra spaces, bracket hints, Hebrew niqqud and `.,!?'"` are ignored, on both the typed and the stored side. The prompt shows the stored text, niqqud included.
